@@ -18,3 +18,4 @@ bin/deps/
 build/*.msi
 __pycache__/
 *.pyc
+IMPLEMENTATION.md

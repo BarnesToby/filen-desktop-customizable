@@ -7,6 +7,10 @@ on:
                 type: choice
                 options: [all, linux, win, mac]
                 default: linux
+            signed_windows:
+                description: Build signed Windows installers instead of unsigned test ZIPs (requires certificate)
+                type: boolean
+                default: false
 
 permissions:
     contents: read
@@ -46,13 +50,25 @@ jobs:
                   for package in prod/*.rpm; do
                       test "$(rpm -qp --queryformat '%{NAME}' "$package")" = filen-customizable
                   done
-            - if: matrix.platform == 'win'
+            - name: Build unsigned Windows test ZIPs
+              if: matrix.platform == 'win' && !inputs.signed_windows
+              shell: pwsh
+              run: |
+                  npx --no-install electron-builder -w --config build/windows-test.cjs --publish never
+                  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                  foreach ($arch in 'x64', 'arm64') {
+                      if (!(Test-Path "prod/FilenCustomizable_win_${arch}_unsigned-test.zip")) {
+                          throw "Missing Windows test ZIP for $arch"
+                      }
+                  }
+                  if (Get-ChildItem prod/*.exe) { throw "Unexpected installer in test build" }
+            - if: matrix.platform == 'win' && inputs.signed_windows
               run: npx --no-install electron-builder -w --publish never
               env:
                   ELECTRON_BUILDER_7Z_FILTER: BCJ
                   CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
                   CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
-            - if: matrix.platform == 'win'
+            - if: matrix.platform == 'win' && inputs.signed_windows
               shell: pwsh
               run: |
                   $installers = Get-ChildItem prod/FilenCustomizable_*.exe
@@ -80,7 +96,7 @@ jobs:
             - run: npm run build:hashes
             - uses: actions/upload-artifact@v7
               with:
-                  name: FilenCustomizable-${{ matrix.platform }}
+                  name: FilenCustomizable-${{ matrix.platform }}${{ matrix.platform == 'win' && !inputs.signed_windows && '-unsigned-test' || '' }}
                   if-no-files-found: error
                   path: |
                       prod/FilenCustomizable_*

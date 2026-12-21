@@ -26,6 +26,7 @@
 		"yalc": "npm run build && yalc push",
 		"build:mac": "npm run build && electron-builder -m --publish never",
 		"build:win": "npm run build && cross-env ELECTRON_BUILDER_7Z_FILTER=BCJ electron-builder -w --publish never",
+		"build:win:test": "npm run build && electron-builder -w --config build/windows-test.cjs --publish never",
 		"build:linux": "npm run build && electron-builder -l --publish never",
 		"build:hashes": "node build/checksums.mjs",
 		"install:filen": "npm install @filen/sdk@latest @filen/sync@latest",

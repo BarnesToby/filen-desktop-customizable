@@ -29,10 +29,13 @@ Run one packaging command **on the target OS** after fetching native dependencie
 | Platform | Command | Installation |
 | --- | --- | --- |
 | Linux | `npm run build:linux` | Install the matching `.deb` or `.rpm` through your package manager, or make the AppImage executable and run it. Building all formats requires unzip, rpm/rpmbuild and standard Electron build tools. |
-| Windows | `npm run build:win` | Run the matching signed NSIS `.exe`. Provide your own certificate via `CSC_LINK` and `CSC_KEY_PASSWORD`. |
+| Windows testing | `npm run build:win:test` | No certificate needed. Extract the matching unsigned test ZIP and run `Filen Customizable.exe` inside the extracted folder. Windows may warn about an unknown publisher. The ZIP does not install WinFSP. |
+| Windows release | `npm run build:win` | Run the matching signed NSIS `.exe`. Provide your own certificate via `CSC_LINK` and `CSC_KEY_PASSWORD`. |
 | macOS | `npm run build:mac` | Open the notarized DMG and drag Filen Customizable into Applications. Use Xcode 26+, a Developer ID Application identity, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`. |
 
-The manual GitHub Actions build offers each platform or all three. Windows uses `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` secrets; macOS uses `CSC_LINK`, `CSC_KEY_PASSWORD` and the Apple secrets above. Artifacts and checksums are for review. The workflow does not publish releases. Upstream `build/ci` installer and updater scripts target official identifiers and feeds; do not run them against a personal installation.
+In GitHub Actions select `win` and leave **Build signed Windows installers** unchecked for the `FilenCustomizable-win-unsigned-test` artifact. Extract the artifact first, then extract the inner x64 or ARM64 ZIP. Only use unsigned builds you trust for personal testing.
+
+Signed Windows installers require `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` secrets. Selecting `all` also runs macOS, which requires `CSC_LINK`, `CSC_KEY_PASSWORD` and the Apple secrets above. Artifacts and checksums are for review. The workflow does not publish releases. Upstream `build/ci` installer and updater scripts target official identifiers and feeds; do not run them against a personal installation.
 
 ## Source and verification
 

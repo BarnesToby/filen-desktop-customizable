@@ -22,7 +22,7 @@ export class Status {
 			this.tray = new Tray(getTrayIcon(this.trayState))
 
 			this.tray.setContextMenu(null)
-			this.tray.setToolTip("Filen")
+			this.tray.setToolTip("Filen Customizable")
 
 			this.tray.on("click", () => {
 				if (process.platform !== "win32") {
@@ -35,7 +35,7 @@ export class Status {
 			this.tray.setContextMenu(
 				Menu.buildFromTemplate([
 					{
-						label: "Filen",
+						label: "Filen Customizable",
 						type: "normal",
 						icon: getTrayIcon({
 							isSyncing: false,

@@ -31,9 +31,7 @@ exports.default = async function notarizeDmgs(buildResult) {
 	const teamId = process.env.APPLE_TEAM_ID
 
 	if (!appleId || !appleIdPassword || !teamId) {
-		console.log("notarize-dmg: APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD / APPLE_TEAM_ID not set — skipping .dmg notarization")
-
-		return []
+		throw new Error("Set APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID for DMG notarization")
 	}
 
 	for (const dmg of dmgs) {

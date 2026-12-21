@@ -3,7 +3,7 @@ import pathModule from "path"
 import { pathToFileURL } from "url"
 
 export const SCHEME = "filendesktop"
-export const PROD_DIR = pathModule.join(__dirname, "..", "..", "node_modules", "@filen", "web", "dist")
+export const PROD_DIR = pathModule.join(__dirname, "..", "web")
 
 export default function serveProd(): (window: BrowserWindow) => Promise<void> {
 	protocol.registerSchemesAsPrivileged([

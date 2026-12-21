@@ -28,7 +28,7 @@ export async function filenLogsPath(): Promise<string> {
 		throw new Error("Could not find homedir path.")
 	}
 
-	configPath = pathModule.join(configPath, "@filen", "logs")
+	configPath = pathModule.join(configPath, "filen-customizable", "logs")
 
 	if (!(await fs.exists(configPath))) {
 		await fs.mkdir(configPath, {

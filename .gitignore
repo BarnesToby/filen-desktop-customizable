@@ -19,3 +19,4 @@ build/*.msi
 __pycache__/
 *.pyc
 IMPLEMENTATION.md
+.web/

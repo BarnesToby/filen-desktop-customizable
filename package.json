@@ -1,29 +1,34 @@
 {
-	"name": "@filen/desktop",
+	"name": "filen-customizable",
 	"version": "3.0.55",
 	"buildNumber": 355,
-	"desktopName": "Filen.desktop",
-	"description": "Filen Desktop Client",
+	"desktopName": "filen-customizable.desktop",
+	"description": "Filen Customizable (unofficial desktop client)",
 	"author": "Filen Cloud Dienste UG (haftungsbeschränkt) <support@filen.io>",
 	"main": "dist/index.js",
 	"types": "dist/index.d.ts",
-	"private": false,
+	"private": true,
 	"scripts": {
 		"lint": "eslint src",
 		"emitTypes": "tsc --emitDeclarationOnly",
 		"tsc": "tsc --build",
 		"clear": "rimraf ./dist && rimraf ./prod",
 		"verify:versions": "node build/rclone/check-versions.mjs",
-		"build": "npm run clear && npm run verify:versions && npm run lint && npm run tsc",
-		"dev": "npm run build && cross-env NODE_ENV=development electron ./src/index.dev.js --no-sandbox",
+		"web:prepare": "node build/web.mjs",
+		"web:dev": "npm run web:prepare && npm --prefix .web run dev",
+		"web:build": "npm run web:prepare && npm --prefix .web run build && node build/web.mjs copy",
+		"test": "npm run web:prepare && tsx --tsconfig .web/tsconfig.json --test test/navigation.test.tsx",
+		"build:desktop": "npm run clear && npm run verify:versions && npm run lint && npm run tsc",
+		"build": "npm run build:desktop && npm run web:build",
+		"dev": "npm run build:desktop && cross-env NODE_ENV=development electron ./src/index.dev.js --no-sandbox",
 		"dev:dev": "tsx ./dev/index.ts",
 		"dev:yalc": "npm run yalc && cross-env NODE_ENV=development electron ./src/index.dev.js --no-sandbox",
 		"yalc": "npm run build && yalc push",
-		"build:mac": "npm run build && electron-builder -m --publish never && node build/inject-min-darwin.js",
+		"build:mac": "npm run build && electron-builder -m --publish never",
 		"build:win": "npm run build && cross-env ELECTRON_BUILDER_7Z_FILTER=BCJ electron-builder -w --publish never",
 		"build:linux": "npm run build && electron-builder -l --publish never",
-		"build:hashes": "tsx ./build/hashes.js",
-		"install:filen": "npm install @filen/web@latest @filen/sdk@latest @filen/sync@latest",
+		"build:hashes": "node build/checksums.mjs",
+		"install:filen": "npm install @filen/sdk@latest @filen/sync@latest",
 		"ncu": "ncu --interactive --format group"
 	},
 	"repository": {
@@ -34,7 +39,7 @@
 		"filen"
 	],
 	"engines": {
-		"node": ">=20"
+		"node": ">=24"
 	},
 	"license": "AGPLv3",
 	"bugs": {
@@ -42,6 +47,7 @@
 	},
 	"homepage": "https://filen.io",
 	"devDependencies": {
+		"@electron/asar": "^3.4.1",
 		"@eslint/js": "^9.39.4",
 		"@types/cors": "^2.8.17",
 		"@types/express": "^4.17.21",
@@ -55,6 +61,7 @@
 		"electron-builder": "^26.18.0",
 		"eslint": "^9.39.4",
 		"globals": "^17.7.0",
+		"jsdom": "^26.1.0",
 		"npm-check-updates": "^22.2.7",
 		"rimraf": "^6.0.1",
 		"ts-node": "^10.9.2",
@@ -66,7 +73,6 @@
 	"dependencies": {
 		"@filen/sdk": "^0.4.2",
 		"@filen/sync": "^0.3.8",
-		"@filen/web": "^0.2.3",
 		"axios": "^0.28.1",
 		"cors": "^2.8.5",
 		"electron-updater": "^6.8.9",
@@ -83,12 +89,12 @@
 		"zip-a-folder": "^3.1.8"
 	},
 	"build": {
-		"appId": "io.filen.desktop",
-		"productName": "Filen",
+		"appId": "io.github.higihigi.filen.customizable",
+		"productName": "Filen Customizable",
 		"asar": true,
 		"npmRebuild": false,
 		"nodeGypRebuild": false,
-		"artifactName": "Filen_${os}_${arch}.${ext}",
+		"artifactName": "FilenCustomizable_${os}_${arch}.${ext}",
 		"afterPack": "build/afterPack.js",
 		"afterAllArtifactBuild": "build/notarize-dmg.js",
 		"directories": {
@@ -109,12 +115,7 @@
 			"**/*.node",
 			"bin/rclone/**"
 		],
-		"publish": [
-			{
-				"provider": "generic",
-				"url": "https://cdn.filen.io/@filen/desktop/release/latest/"
-			}
-		],
+		"publish": null,
 		"extraFiles": [
 			{
 				"from": "public/launcher.html",
@@ -130,16 +131,7 @@
 			}
 		],
 		"win": {
-			"azureSignOptions": {
-				"publisherName": "Filen Cloud Dienste UG (haftungsbeschränkt)",
-				"endpoint": "https://weu.codesigning.azure.net",
-				"codeSigningAccountName": "filen-signing",
-				"certificateProfileName": "filen-signing",
-				"timestampRfc3161": "http://timestamp.acs.microsoft.com",
-				"timestampDigest": "SHA256",
-				"fileDigest": "SHA256"
-			},
-			"verifyUpdateCodeSignature": false,
+			"forceCodeSigning": true,
 			"icon": "build/icons/win/icon.ico",
 			"target": [
 				{
@@ -155,12 +147,6 @@
 						"x64",
 						"arm64"
 					]
-				}
-			],
-			"publish": [
-				{
-					"provider": "generic",
-					"url": "https://cdn.filen.io/@filen/desktop/release/latest/"
 				}
 			],
 			"extraFiles": [
@@ -193,14 +179,14 @@
 			"include": "build/installer.nsh"
 		},
 		"linux": {
-			"executableName": "Filen",
+			"executableName": "filen-customizable",
 			"syncDesktopName": true,
-			"maintainer": "Filen Cloud Dienste UG (haftungsbeschränkt)",
-			"vendor": "Filen Cloud Dienste UG (haftungsbeschränkt)",
+			"maintainer": "Filen Customizable <higihigi@users.noreply.github.com>",
+			"vendor": "Filen Customizable (unofficial)",
 			"category": "Utility",
 			"icon": "build/icons/png/",
-			"description": "Filen Desktop Client",
-			"synopsis": "Filen Desktop Client",
+			"description": "Filen Customizable (unofficial desktop client)",
+			"synopsis": "Unofficial Filen desktop client",
 			"target": [
 				{
 					"target": "deb",
@@ -230,15 +216,10 @@
 						"arm64"
 					]
 				}
-			],
-			"publish": [
-				{
-					"provider": "generic",
-					"url": "https://cdn.filen.io/@filen/desktop/release/latest/"
-				}
 			]
 		},
 		"mac": {
+			"forceCodeSigning": true,
 			"notarize": true,
 			"minimumSystemVersion": "12.0",
 			"hardenedRuntime": true,
@@ -261,12 +242,6 @@
 						"x64",
 						"arm64"
 					]
-				}
-			],
-			"publish": [
-				{
-					"provider": "generic",
-					"url": "https://cdn.filen.io/@filen/desktop/release/latest/"
 				}
 			],
 			"icon": "build/icons/mac/icon.icon",

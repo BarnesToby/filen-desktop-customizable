@@ -1,0 +1,255 @@
+--- a/index.html
++++ b/index.html
+@@ -11,7 +11,7 @@
+ 				font-src 'self';
+ 				object-src 'self' blob:;
+ 				media-src 'self' blob: http://localhost:*;
+-				connect-src 'self' blob: wss://socket.filen.io https://*.filen.io https://*.filen.net https://*.filen-1.net https://*.filen-2.net https://*.filen-3.net https://*.filen-4.net https://*.filen-5.net https://*.filen-6.net http://localhost:*;
++				connect-src 'self' blob: wss://socket.filen.io https://*.filen.io https://*.filen.net https://*.filen-1.net https://*.filen-2.net https://*.filen-3.net https://*.filen-4.net https://*.filen-5.net https://*.filen-6.net http://localhost:* https://api.github.com/repos/FilenCloudDienste/filen-desktop/releases/latest;
+ 				frame-src 'self' blob: https://*.filen.io https://filen.io https://app.filen.io http://localhost:*;
+ 				worker-src 'self' blob:;
+ 				manifest-src 'self';
+@@ -100,7 +100,7 @@
+ 			name="msapplication-TileImage"
+ 			content="/mstile-144x144.png"
+ 		/>
+-		<title>Filen</title>
++		<title>Filen Customizable (unofficial)</title>
+ 	</head>
+ 	<body style="overflow: hidden">
+ 		<noscript>You need to enable JavaScript to run this app.</noscript>
+--- a/locales/en/en.json
++++ b/locales/en/en.json
+@@ -1,5 +1,13 @@
+ {
+ 	"cloudDrive": "Cloud Drive",
++	"customizable": {
++		"navigation": "Navigation",
++		"info": "Choose which items appear in your sidebar. Hiding an item does not disable the feature or change its notifications.",
++		"show": "Show {{item}}",
++		"reset": "Reset to defaults",
++		"update": "Filen Desktop {{version}} is available. Update the Filen Customizable fork before rebuilding. Updates are never installed automatically.",
++		"offline": "Could not check GitHub for new Filen releases. Filen Customizable requires manual updates."
++	},
+ 	"new": "New",
+ 	"image": "Image",
+ 	"empty": "Empty",
+--- a/src/components/settings/general/index.tsx
++++ b/src/components/settings/general/index.tsx
+@@ -18,9 +18,13 @@
+ import Skeletons from "../skeletons"
+ import useSettingsContainerSize from "@/hooks/useSettingsContainerSize"
+ import { logout } from "@/lib/setup"
++import useSDKConfig from "@/hooks/useSDKConfig"
++import { Navigation } from "./navigation"
++import { UpstreamNotice } from "./upstream"
+ 
+ export const General = memo(() => {
+ 	const account = useAccount()
++	const { userId } = useSDKConfig()
+ 	const { t, i18n } = useTranslation()
+ 	const theme = useTheme()
+ 	const loadingToast = useLoadingToast()
+@@ -297,6 +301,7 @@
+ 					width: settingsContainerSize.width
+ 				}}
+ 			>
++				{IS_DESKTOP && <UpstreamNotice version={versionQuery.data} />}
+ 				<div
+ 					className="flex flex-col gap-3 bg-background border p-4 rounded-md"
+ 					style={{
+@@ -368,6 +373,7 @@
+ 					)}
+ 				</div>
+ 				<div className="flex flex-col gap-4 mt-10">
++					{IS_DESKTOP && <Navigation userId={userId} />}
+ 					<Section
+ 						name={t("settings.general.sections.defaultNoteType.name")}
+ 						info={t("settings.general.sections.defaultNoteType.info")}
+--- a/src/components/mainContainer/sideBar/index.tsx
++++ b/src/components/mainContainer/sideBar/index.tsx
+@@ -10,9 +10,27 @@
+ import { getSocket } from "@/lib/socket"
+ import eventEmitter from "@/lib/eventEmitter"
+ import { cn } from "@/lib/utils"
++import { useNavigate } from "@tanstack/react-router"
++import useLocation from "@/hooks/useLocation"
++import { justHidden, useNavigationVisibility, visibleItems } from "@/hooks/useNavigationVisibility"
+ 
+ export const SideBar = memo(() => {
+ 	const { userId, baseFolderUUID } = useSDKConfig()
++	const { visibility } = useNavigationVisibility(userId)
++	const previous = useRef({ userId, visibility })
++	const pathname = useLocation()
++	const navigate = useNavigate()
++
++	useEffect(() => {
++		const last = previous.current
++
++		previous.current = { userId, visibility }
++
++		if (last.userId === userId && justHidden(last.visibility, visibility, pathname)) {
++			navigate({ to: "/drive/$", params: { _splat: baseFolderUUID }, replace: true }).catch(console.error)
++		}
++	}, [userId, visibility, pathname, navigate, baseFolderUUID])
++
+ 	const setUnread = useChatsStore(useCallback(state => state.setUnread, []))
+ 	const unreadQueryLastUpdateRef = useRef<number>(-1)
+ 	const setRequestsInCount = useContactsStore(useCallback(state => state.setRequestsInCount, []))
+@@ -116,9 +134,7 @@
+ 		>
+ 			<Button id={baseFolderUUID} />
+ 			<Button id="transfers" />
+-			<Button id="notes" />
+-			<Button id="chats" />
+-			<Button id="contacts" />
++			{visibleItems(visibility).map(id => <Button key={id} id={id} />)}
+ 			{IS_DESKTOP && <Button id="syncs" />}
+ 			{IS_DESKTOP && <Button id="mounts" />}
+ 			{/*{IS_DESKTOP && <Button id="terminal" />}*/}
+--- /dev/null
++++ b/src/hooks/useNavigationVisibility.ts
+@@ -0,0 +1,49 @@
++import { useSyncExternalStore } from "react"
++
++export const optionalItems = ["notes", "chats", "contacts"] as const
++type Item = (typeof optionalItems)[number]
++type Visibility = Record<Item, boolean>
++
++export function parseVisibility(raw: string | null): Visibility {
++	let value
++
++	try {
++		value = JSON.parse(raw ?? "null")
++	} catch {
++		value = null
++	}
++
++	return {
++		chats: value?.chats !== false,
++		contacts: value?.contacts !== false,
++		notes: value?.notes !== false
++	}
++}
++
++export function visibleItems(visibility: Visibility) {
++	return optionalItems.filter(id => visibility[id])
++}
++
++export function justHidden(previous: Visibility, current: Visibility, pathname: string) {
++	return optionalItems.some(id => previous[id] && !current[id] && pathname.split("/")[1] === id)
++}
++
++// Like General's other settings, use localStorage. Read the raw snapshot so malformed JSON is recoverable.
++function subscribe(listener: () => void) {
++	window.addEventListener("storage", listener)
++
++	return () => window.removeEventListener("storage", listener)
++}
++
++export function useNavigationVisibility(userId: number) {
++	const key = `navigationVisibility:${userId}`
++	const raw = useSyncExternalStore(subscribe, () => localStorage.getItem(key))
++	const visibility = parseVisibility(raw)
++
++	function save(next: Visibility) {
++		localStorage.setItem(key, JSON.stringify(next))
++		window.dispatchEvent(new StorageEvent("storage", { key }))
++	}
++
++	return { visibility, save }
++}
+--- /dev/null
++++ b/src/components/settings/general/navigation.tsx
+@@ -0,0 +1,33 @@
++import { useTranslation } from "react-i18next"
++import { Switch } from "@/components/ui/switch"
++import { Button } from "@/components/ui/button"
++import { optionalItems, parseVisibility, useNavigationVisibility } from "@/hooks/useNavigationVisibility"
++import Section from "../section"
++
++export function Navigation({ userId }: { userId: number }) {
++	const { t } = useTranslation()
++	const { visibility, save } = useNavigationVisibility(userId)
++
++	return (
++		<fieldset className="flex flex-col gap-4 min-w-0">
++			<legend className="font-medium mb-1">{t("customizable.navigation")}</legend>
++			<p className="text-sm text-muted-foreground">{t("customizable.info")}</p>
++			{optionalItems.map(id => {
++				const label = t("customizable.show", { item: t(`sideBar.${id}`) })
++
++				return (
++					<Section key={id} name={label}>
++						<Switch
++							aria-label={label}
++							checked={visibility[id]}
++							onCheckedChange={checked => save({ ...visibility, [id]: checked })}
++						/>
++					</Section>
++				)
++			})}
++			<Button type="button" variant="outline" className="self-start" onClick={() => save(parseVisibility(null))}>
++				{t("customizable.reset")}
++			</Button>
++		</fieldset>
++	)
++}
+--- /dev/null
++++ b/src/components/settings/general/upstream.tsx
+@@ -0,0 +1,55 @@
++import { useQuery } from "@tanstack/react-query"
++import { useTranslation } from "react-i18next"
++
++export function newerRelease(tag: string, installed: string) {
++	if (!/^v?\d+\.\d+\.\d+$/.test(tag)) {
++		throw new Error("Unexpected release tag")
++	}
++
++	const current = installed.split(".").map(Number)
++
++	for (const [index, part] of tag.replace(/^v/, "").split(".").entries()) {
++		const difference = Number(part) - Number(current[index])
++
++		if (difference !== 0) {
++			return difference > 0
++		}
++	}
++
++	return false
++}
++
++export function UpstreamNotice({ version }: { version: string }) {
++	const { t } = useTranslation()
++	const release = useQuery({
++		queryKey: ["upstreamRelease", version],
++		staleTime: 6 * 60 * 60 * 1000,
++		retry: false,
++		queryFn: async ({ signal }) => {
++			const response = await fetch("https://api.github.com/repos/FilenCloudDienste/filen-desktop/releases/latest", {
++				credentials: "omit",
++				referrerPolicy: "no-referrer",
++				redirect: "error",
++				signal
++			})
++
++			if (!response.ok) {
++				throw new Error("Release check failed")
++			}
++
++			const { tag_name: tag } = await response.json()
++
++			return newerRelease(tag, version) ? tag : null
++		}
++	})
++
++	if (!release.data && !release.isError) {
++		return null
++	}
++
++	return (
++		<p role="status" className="mb-4 rounded-md border border-amber-500 bg-amber-500/10 p-3 text-sm">
++			{release.data ? t("customizable.update", { version: release.data }) : t("customizable.offline")}
++		</p>
++	)
++}

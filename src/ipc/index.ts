@@ -400,7 +400,7 @@ export class IPC {
 		})
 
 		ipcMain.handle("installUpdate", async () => {
-			await this.desktop.updater.installUpdate()
+			throw new Error("Filen Customizable requires manual updates.")
 		})
 
 		ipcMain.handle("exportLogs", async () => {

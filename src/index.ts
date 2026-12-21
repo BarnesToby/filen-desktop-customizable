@@ -8,7 +8,6 @@ import FS from "./lib/fs"
 import { IS_ELECTRON } from "./constants"
 import Worker from "./worker"
 import { getAppIcon } from "./assets"
-import Updater from "./lib/updater"
 import isDev from "./isDev"
 import Logger, { filenLogsPath } from "./lib/logger"
 import RcloneManager from "./lib/rclone/manager"
@@ -46,7 +45,6 @@ export class FilenDesktop {
 		cloud: Cloud
 		fs: FS
 	}
-	public updater: Updater
 	public logger: Logger
 	public rclone!: RcloneManager
 	public isUnityRunning: boolean = process.platform === "linux" ? app.isUnityRunning() : false
@@ -68,7 +66,7 @@ export class FilenDesktop {
 	public constructor() {
 		crashReporter.start({
 			submitURL: undefined,
-			productName: "io.filen.desktop",
+			productName: "io.github.higihigi.filen.customizable",
 			uploadToServer: false,
 			ignoreSystemCrashHandler: false,
 			rateLimit: false,
@@ -90,7 +88,6 @@ export class FilenDesktop {
 			fs: new FS(this)
 		}
 		this.worker = new Worker(this)
-		this.updater = new Updater(this)
 		this.logger = new Logger(false, false)
 		this.status = new Status(this)
 		this.options = new Options()
@@ -140,13 +137,6 @@ export class FilenDesktop {
 
 			await this.createLauncherWindow()
 
-			// CI update E2E (verify jobs in build.yml): initialize the updater immediately so the check does not
-			// depend on SDK/worker/login state on a fresh runner. Updater.initialize() is idempotent, so the
-			// regular post-window call below stays harmless.
-			if (process.env.FILEN_E2E_UPDATER === "1") {
-				this.updater.initialize()
-			}
-
 			this.initializeSDK()
 
 			app.on("window-all-closed", () => {
@@ -181,8 +171,8 @@ export class FilenDesktop {
 				}
 			})
 
-			app.setAppUserModelId("io.filen.desktop")
-			app.setName("Filen")
+			app.setAppUserModelId("io.github.higihigi.filen.customizable")
+			app.setName("Filen Customizable")
 
 			if (process.platform === "win32") {
 				app.setUserTasks([])
@@ -231,10 +221,6 @@ export class FilenDesktop {
 
 			this.destroyLauncherWindow()
 
-			setTimeout(() => {
-				this.updater.initialize()
-			}, 15000)
-
 			this.logger.log("info", "Starting sync and http inside worker")
 
 			this.worker.invoke("restartSync").catch(err => {
@@ -266,7 +252,7 @@ export class FilenDesktop {
 			width: 200,
 			height: 200,
 			frame: false,
-			title: "Filen",
+			title: "Filen Customizable",
 			minWidth: 200,
 			minHeight: 200,
 			icon: getAppIcon(),
@@ -343,7 +329,7 @@ export class FilenDesktop {
 			x: state ? state.x : undefined,
 			y: state ? state.y : undefined,
 			frame: false,
-			title: "Filen",
+			title: "Filen Customizable",
 			minWidth: 1024,
 			minHeight: 576,
 			titleBarStyle: "hidden",

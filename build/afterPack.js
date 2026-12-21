@@ -2,6 +2,7 @@
 const { execFileSync } = require("child_process")
 const fs = require("fs")
 const path = require("path")
+const asar = require("@electron/asar")
 
 /**
  * Runs after electron-builder packs each platform/arch, before signing/sealing. Two responsibilities:
@@ -32,6 +33,13 @@ exports.default = async function afterPack(context) {
 		? path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`, "Contents", "Resources")
 		: path.join(context.appOutDir, "resources")
 	const rcloneDir = path.join(resourcesDir, "app.asar.unpacked", "bin", "rclone")
+	const bundle = path.join(resourcesDir, "app.asar")
+	const html = asar.extractFile(bundle, "dist/web/index.html").toString()
+	const scripts = [...html.matchAll(/<script[^>]*src="\/([^"]+\.js)"/g)]
+
+	if (!scripts.some(([, file]) => asar.extractFile(bundle, `dist/web/${file}`).includes("navigationVisibility:"))) {
+		throw new Error("The packaged renderer is missing the Filen Customizable navigation settings")
+	}
 
 	const present = fs.existsSync(rcloneDir) ? fs.readdirSync(rcloneDir) : []
 	const missing = expected.filter(name => !present.includes(name))

@@ -10,6 +10,19 @@ Updates are manual. Opening General checks the [latest stable upstream release](
 
 To update the fork, review and merge upstream security fixes, update the pinned web revision and SHA-256 in `build/web.mjs` as needed, rebase `build/web.patch`, then retest and rebuild. Keep the desktop version aligned with the upstream base for the warning. Install the new **Filen Customizable** build over the old fork.
 
+## Downloads and automatic releases
+
+Every branch push builds four separate GitHub Actions artifacts. Each ZIP extracts into one folder:
+
+| OS | Intel/AMD 64-bit | ARM64 |
+| --- | --- | --- |
+| Windows | `FilenCustomizable-windows-unsigned-x64.zip` | `FilenCustomizable-windows-unsigned-arm64.zip` |
+| Linux | `FilenCustomizable-linux-x64.zip` | `FilenCustomizable-linux-arm64.zip` |
+
+Extract the entire folder. Run `Filen Customizable.exe` on Windows or `./filen-customizable` on Linux. Windows ZIPs are unsigned, so Windows may warn about an unknown publisher. They do not install WinFSP.
+
+After both platforms succeed on `main`, GitHub Actions publishes the four ZIPs and `SHA256SUMS` to **Releases**. Tags combine the desktop version and workflow run number (for example, `v3.0.55-build.42`). Each release points to the exact push commit. Earlier releases remain available. Other branches upload Actions artifacts only. The repository must allow the release job to write contents and create tags.
+
 ## Build and install
 
 Use this fork's checkout, Node.js 24, npm, Git and tar. The first build needs network access to npm, GitHub and the upstream native dependency hosts. Run from the repository root:
@@ -33,9 +46,9 @@ Run one packaging command **on the target OS** after fetching native dependencie
 | Windows release | `npm run build:win` | Run the matching signed NSIS `.exe`. Provide your own certificate via `CSC_LINK` and `CSC_KEY_PASSWORD`. |
 | macOS | `npm run build:mac` | Open the notarized DMG and drag Filen Customizable into Applications. Use Xcode 26+, a Developer ID Application identity, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`. |
 
-In GitHub Actions select `win` and leave **Build signed Windows installers** unchecked for the `FilenCustomizable-win-unsigned-test` artifact. Extract the artifact first, then extract the inner x64 or ARM64 ZIP. Only use unsigned builds you trust for personal testing.
+For a separate manual build, open **Build Filen Customizable installers** in GitHub Actions. Select `win` and leave **Build signed Windows installers** unchecked for the `FilenCustomizable-win-unsigned-test` artifact. Extract the artifact first, then extract the inner x64 or ARM64 ZIP. Only use unsigned builds you trust for personal testing.
 
-Signed Windows installers require `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` secrets. Selecting `all` also runs macOS, which requires `CSC_LINK`, `CSC_KEY_PASSWORD` and the Apple secrets above. Artifacts and checksums are for review. The workflow does not publish releases. Upstream `build/ci` installer and updater scripts target official identifiers and feeds; do not run them against a personal installation.
+Signed Windows installers require `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` secrets. Selecting `all` also runs macOS, which requires `CSC_LINK`, `CSC_KEY_PASSWORD` and the Apple secrets above. The manual workflow does not publish releases. Upstream `build/ci` installer and updater scripts target official identifiers and feeds; do not run them against a personal installation.
 
 ## Source and verification
 

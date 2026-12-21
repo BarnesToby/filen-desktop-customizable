@@ -1,0 +1,87 @@
+name: Desktop ZIPs and main releases
+
+on:
+    push:
+        branches: ["**"]
+
+permissions:
+    contents: read
+
+jobs:
+    package:
+        name: Package ${{ matrix.platform }} (x64 and ARM64)
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - platform: linux
+                      runner: ubuntu-latest
+                      prefix: FilenCustomizable-linux
+                    - platform: win
+                      runner: windows-latest
+                      prefix: FilenCustomizable-windows-unsigned
+        runs-on: ${{ matrix.runner }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@v6
+              with:
+                  node-version: 24
+                  cache: npm
+            - run: npm ci
+            - run: npm test
+            - run: npm --prefix .web run lint
+            - run: node build/rclone/fetch.mjs
+            - run: npm run build
+            - if: matrix.platform == 'linux'
+              run: npx --no-install electron-builder --linux --dir --x64 --arm64 --publish never
+            - if: matrix.platform == 'win'
+              run: npx --no-install electron-builder --win --dir --x64 --arm64 --config build/windows-test.cjs --publish never
+            - run: python build/desktop-zips.py ${{ matrix.platform }} ${{ matrix.prefix }}
+            - uses: actions/upload-artifact@v7
+              with:
+                  path: prod/${{ matrix.prefix }}-x64.zip
+                  archive: false
+                  overwrite: true
+                  if-no-files-found: error
+            - uses: actions/upload-artifact@v7
+              with:
+                  path: prod/${{ matrix.prefix }}-arm64.zip
+                  archive: false
+                  overwrite: true
+                  if-no-files-found: error
+
+    release:
+        if: github.ref == 'refs/heads/main'
+        needs: package
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - uses: actions/download-artifact@v8
+              with:
+                  pattern: FilenCustomizable-*.zip
+                  path: downloads
+                  merge-multiple: true
+                  skip-decompress: true
+            - name: Verify all four archives
+              working-directory: downloads
+              run: |
+                  for file in FilenCustomizable-{linux,windows-unsigned}-{x64,arm64}.zip; do
+                      unzip -tq "$file"
+                      sha256sum "$file" >> SHA256SUMS
+                  done
+            - name: Publish this push
+              working-directory: downloads
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+              run: |
+                  version=$(gh api "repos/$GH_REPO/contents/package.json?ref=$GITHUB_SHA" \
+                      -H 'Accept: application/vnd.github.raw+json' | jq -er '.version')
+                  tag="v${version}-build.${GITHUB_RUN_NUMBER}"
+                  gh release create "$tag" --target "$GITHUB_SHA" \
+                      --title "Filen Customizable $tag" \
+                      --notes "Unofficial build from $GITHUB_SHA. Extract the ZIP for your OS and CPU. Windows builds are unsigned and do not install WinFSP. Verify files against SHA256SUMS. Renderer source: https://github.com/FilenCloudDienste/filen-web/tree/930b12a81fdf384a17c8505ac21a91c577e96bbf with build/web.patch in this release's source." \
+                      FilenCustomizable-{linux,windows-unsigned}-{x64,arm64}.zip SHA256SUMS

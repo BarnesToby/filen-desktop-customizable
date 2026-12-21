@@ -34,10 +34,12 @@ exports.default = async function afterPack(context) {
 		: path.join(context.appOutDir, "resources")
 	const rcloneDir = path.join(resourcesDir, "app.asar.unpacked", "bin", "rclone")
 	const bundle = path.join(resourcesDir, "app.asar")
-	const html = asar.extractFile(bundle, "dist/web/index.html").toString()
+	// @electron/asar splits archive paths on the build host's path.sep.
+	const readRendererFile = file => asar.extractFile(bundle, path.join("dist", "web", file))
+	const html = readRendererFile("index.html").toString()
 	const scripts = [...html.matchAll(/<script[^>]*src="\/([^"]+\.js)"/g)]
 
-	if (!scripts.some(([, file]) => asar.extractFile(bundle, `dist/web/${file}`).includes("navigationVisibility:"))) {
+	if (!scripts.some(([, file]) => readRendererFile(file).includes("navigationVisibility:"))) {
 		throw new Error("The packaged renderer is missing the Filen Customizable navigation settings")
 	}
 
